@@ -1,0 +1,4 @@
+horizon,Persistence nMAE %,Persistence RMSE %,Persistence skill,Climatology nMAE %,Climatology RMSE %,Climatology skill,CLIPER nMAE %,CLIPER RMSE %,CLIPER skill,LightGBM nMAE %,LightGBM RMSE %,LightGBM skill,Coverage80 raw %,Width80 raw %,n
+1,13.802,20.883,-0.254,11.873,17.112,-0.027,11.565,16.657,0.0,6.634,11.052,0.336,74.818,20.152,4396.0
+2,14.76,21.989,-0.301,11.873,17.112,-0.012,11.729,16.907,0.0,7.023,11.481,0.321,73.339,21.104,4396.0
+3,15.199,22.533,-0.326,11.873,17.112,-0.007,11.791,16.989,0.0,8.068,12.738,0.25,71.36,23.401,4396.0

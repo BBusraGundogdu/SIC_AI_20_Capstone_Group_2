@@ -1,0 +1,70 @@
+{
+  "test_period": "2025-11 to 2026-10 (daylight hours)",
+  "primary_cost_formula": "|cf_true - cf_pred| * capacity_mw * (|PTF - SMF| + 0.03 * max(PTF, SMF))",
+  "assumptions": {
+    "household_mwh_per_year": 3.0,
+    "reserve_emission_factor_tco2_per_mwh": [
+      0.4,
+      0.55
+    ],
+    "reserve_fuel_displacement_factor": [
+      0.25,
+      0.35,
+      0.5
+    ]
+  },
+  "disclaimer": "Approximate financial and environmental sensitivity indicators for decision support, not financial advice or metered emission measurements.",
+  "by_horizon": {
+    "D+1": {
+      "daylight_hours": 4396,
+      "total_gen_gwh": 4411.658,
+      "cliper_cost_m_tl": 759.873,
+      "lgbm_cost_m_tl": 429.1,
+      "savings_vs_cliper_m_tl": 330.773,
+      "savings_vs_cliper_m_usd": 7.211,
+      "savings_vs_cliper_pct": 43.53,
+      "savings_vs_persistence_m_tl": 461.788,
+      "savings_100mw_plant_m_tl": 17.872,
+      "avoided_imbalance_gwh": 403.56,
+      "avoided_err_vs_persistence_gwh": 580.684,
+      "equivalent_households_year": 134520,
+      "sdg13_co2_avoided_ton_low": 40356,
+      "sdg13_co2_avoided_ton_mid": 67092,
+      "sdg13_co2_avoided_ton_high": 110979
+    },
+    "D+2": {
+      "daylight_hours": 4396,
+      "total_gen_gwh": 4411.658,
+      "cliper_cost_m_tl": 771.545,
+      "lgbm_cost_m_tl": 443.184,
+      "savings_vs_cliper_m_tl": 328.361,
+      "savings_vs_cliper_m_usd": 7.151,
+      "savings_vs_cliper_pct": 42.56,
+      "savings_vs_persistence_m_tl": 525.036,
+      "savings_100mw_plant_m_tl": 17.742,
+      "avoided_imbalance_gwh": 385.42,
+      "avoided_err_vs_persistence_gwh": 627.8,
+      "equivalent_households_year": 128473,
+      "sdg13_co2_avoided_ton_low": 38542,
+      "sdg13_co2_avoided_ton_mid": 64076,
+      "sdg13_co2_avoided_ton_high": 105991
+    },
+    "D+3": {
+      "daylight_hours": 4396,
+      "total_gen_gwh": 4411.658,
+      "cliper_cost_m_tl": 774.784,
+      "lgbm_cost_m_tl": 514.117,
+      "savings_vs_cliper_m_tl": 260.667,
+      "savings_vs_cliper_m_usd": 5.66,
+      "savings_vs_cliper_pct": 33.64,
+      "savings_vs_persistence_m_tl": 488.796,
+      "savings_100mw_plant_m_tl": 14.084,
+      "avoided_imbalance_gwh": 306.233,
+      "avoided_err_vs_persistence_gwh": 583.069,
+      "equivalent_households_year": 102078,
+      "sdg13_co2_avoided_ton_low": 30623,
+      "sdg13_co2_avoided_ton_mid": 50911,
+      "sdg13_co2_avoided_ton_high": 84214
+    }
+  }
+}
