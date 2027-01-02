@@ -1,0 +1,13 @@
+horizon,reference,loss,days,mean daily loss gain,DM statistic,p-value,days LightGBM better %
+D+1,cliper,absolute,365,0.051735,9.01,0.0,79.7
+D+1,cliper,squared,365,0.01641,5.99,0.0,77.5
+D+1,persistence,absolute,365,0.074495,11.3,0.0,83.8
+D+1,persistence,squared,365,0.032767,8.88,0.0,82.2
+D+2,cliper,absolute,365,0.049247,9.14,0.0,78.9
+D+2,cliper,squared,365,0.01623,6.36,0.0,76.7
+D+2,persistence,absolute,365,0.080474,11.42,0.0,85.8
+D+2,persistence,squared,365,0.036762,9.11,0.0,83.8
+D+3,cliper,absolute,365,0.038963,7.48,0.0,72.3
+D+3,cliper,squared,365,0.013369,5.2,0.0,68.5
+D+3,persistence,absolute,365,0.073996,9.56,0.0,78.9
+D+3,persistence,squared,365,0.036107,7.99,0.0,80.5

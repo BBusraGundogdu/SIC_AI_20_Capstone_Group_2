@@ -1,0 +1,7 @@
+interval,horizon,CRPS LightGBM %,CRPS CLIPER % (=MAE),pinball q10 %,pinball q50 %,pinball q90 %,CRPS skill vs CLIPER
+calibrated,D+1,4.947,11.565,1.613,3.317,1.368,0.572
+calibrated,D+2,5.269,11.729,1.798,3.511,1.378,0.551
+calibrated,D+3,5.984,11.791,1.973,4.034,1.522,0.493
+raw,D+1,4.935,11.565,1.603,3.317,1.371,0.573
+raw,D+2,5.239,11.729,1.809,3.511,1.348,0.553
+raw,D+3,5.963,11.791,2.007,4.034,1.497,0.494
