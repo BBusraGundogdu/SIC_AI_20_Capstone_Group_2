@@ -1,0 +1,13 @@
+loc_id,name,region,lat,lon,weight,notes
+kny,Konya (Karapınar),central,37.71,33.55,0.25,Main YEKA-1 hub
+nig,Niğde (Bor),central,37.89,34.56,0.14,G4-BOR-1/2/3 (+300 MWe)
+urf,Şanlıurfa (Viranşehir),southeast,37.23,39.76,0.14,G4-VİRANŞEHİR (+200 MWe)
+ank,Ankara (Polatlı),central,39.58,32.14,0.08,Central-NW cluster
+agr,Ağrı,east,39.72,43.05,0.04,G3-AĞRI (+30 MWe)
+kys,Kayseri,central,38.72,35.48,0.07,Central-East hub
+krm,Karaman,central,37.18,33.22,0.06,Konya-Karaman basin
+gaz,Gaziantep,southeast,37.07,37.38,0.06,G3-GAZİANTEP (+50 MWe)
+aks,Aksaray,central,38.37,34.03,0.04,Central basin
+mlt,Malatya,east,38.35,38.31,0.04,Eastern transition
+afn,Afyonkarahisar,aegean,38.75,30.54,0.04,Inner Aegean
+ant,Antalya (Korkuteli),mediterranean,37.06,30.20,0.04,Mediterranean belt

@@ -1,0 +1,4 @@
+horizon,nMAE_without_fallback,RMSE_without_fallback,skill_without_fallback,nMAE_with_fallback,RMSE_with_fallback,skill_with_fallback
+1,6.634,11.052,0.336,6.462,10.507,0.369
+2,7.023,11.481,0.321,7.023,11.481,0.321
+3,8.068,12.738,0.25,8.011,12.636,0.256

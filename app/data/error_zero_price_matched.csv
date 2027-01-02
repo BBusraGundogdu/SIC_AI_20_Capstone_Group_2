@@ -1,0 +1,13 @@
+horizon,group,hours,days,flagged,matched_control,difference,ci_low,ci_high
+1,All zero-price hours,291,57,6.85,3.63,3.22,-0.34,6.77
+1,"Zero price, Sunday/holiday",179,27,9.57,2.76,6.81,2.3,11.8
+1,"Zero price, working day/Saturday",112,30,2.5,5.01,-2.51,-6.98,2.08
+1,"Sunday/holiday, price > 0",173,36,0.39,1.32,-0.93,-3.15,1.32
+2,All zero-price hours,306,57,8.18,4.88,3.3,-0.91,7.45
+2,"Zero price, Sunday/holiday",186,27,10.81,3.47,7.34,1.34,13.84
+2,"Zero price, working day/Saturday",120,30,4.1,7.07,-2.98,-6.94,1.35
+2,"Sunday/holiday, price > 0",191,36,0.18,0.89,-0.71,-3.72,2.01
+3,All zero-price hours,299,56,8.09,4.27,3.82,0.02,7.73
+3,"Zero price, Sunday/holiday",196,28,10.3,3.62,6.69,2.03,12.08
+3,"Zero price, working day/Saturday",103,28,3.87,5.5,-1.63,-7.39,3.26
+3,"Sunday/holiday, price > 0",181,36,2.08,1.52,0.56,-2.89,4.26
