@@ -1,19 +1,17 @@
----
-title: HelioCast TR
-emoji: ☀️
-colorFrom: yellow
-colorTo: blue
-sdk: docker
-app_port: 8501
-pinned: false
-short_description: Day-ahead solar output forecast for Türkiye (D+1 to D+3)
----
+# HelioCast TR — demo
 
-# HelioCast TR
+Hourly output forecast for licensed YEKDEM solar plants in Türkiye, 1–3 days ahead, with a calibrated 80% interval.
+The demo replays the test year (November 2025 – October 2026) from saved result files in `data/`; it needs no EPİAŞ login.
 
-Hourly output forecast for licensed YEKDEM solar plants in Türkiye, 1–3 days ahead,
-with an uncertainty interval, SHAP explanations and an approximate imbalance-cost view.
+Tabs (Turkish / English):
+- **Forecast:** actual output vs LightGBM and CLIPER for any week; hard hours (zero price, after snow, missing weather) are shaded; CSV download.
+- **Accuracy:** error and skill by horizon, month and season; interval coverage.
+- **Where is it hard?:** error analysis (weather type, zero-price holidays, snow, missing weather data, worst days).
+- **Why this forecast?:** SHAP contribution of each feature group for a chosen hour.
+- **Cost and impact:** approximate imbalance cost in TL and SDG 7/13 indicators.
+- **Project and data:** map of the 12 weather locations and how the model works.
 
-The demo replays the test year (November 2025 – October 2026) from saved result files in `data/`.
+`tools/prep_demo_data.py` rebuilds the extra demo files (`demo_flags.parquet`, `demo_zero_price_profile.csv`,
+`weather_points.csv`, copies of `error_*.csv`) from the project Drive. Turkey outline: Natural Earth (public domain).
 
-SIC AI Capstone, Group 2 · Hilal Yiğit, Resul Argın, Barış Uyğun, Büşra Gündoğdu
+SIC AI Capstone, Group 2 · Hilal Yiğit, Resul Argın, Barış Uyğun, Büşra Gündoğdu · Instructor: Eda Nur Saruhan
