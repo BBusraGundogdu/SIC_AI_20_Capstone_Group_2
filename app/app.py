@@ -11,6 +11,8 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
+import plant
+
 DATA = Path(__file__).parent / "data"
 TR_TZ = "Europe/Istanbul"
 BLUE, ORANGE, AQUA, GRAY, INK = "#257de0", "#f47230", "#00b894", "#8a8a8a", "#191919"
@@ -39,7 +41,7 @@ T = {
                  "Test yılı: Kasım 2025 – Ekim 2026 (model bu yılı eğitimde hiç görmedi).",
         k_err="D+1 ortalama hata", k_err_d="CLIPER: {v:.1f}%", k_skill="Beceri skoru (D+1)", k_skill_d="0 = CLIPER kadar iyi",
         k_save="Yıllık maliyet tasarrufu (D+1)", k_save_d="−{v:.1f}% (yaklaşık)", k_months="CLIPER'dan iyi olduğu ay",
-        tabs=["📈 Tahmin", "🎯 Başarı", "⚠️ Nerede zorlanıyor?", "🔍 Neden bu tahmin?", "💰 Maliyet ve etki", "🗺️ Proje ve veri"],
+        tabs=["📈 Tahmin", "🎯 Başarı", "⚠️ Nerede zorlanıyor?", "🔍 Neden bu tahmin?", "💰 Maliyet ve etki", "💹 Teklif stratejisi", "📡 Canlı tahmin", "🗺️ Proje ve veri", "🏭 Kendi santralini dene"],
         kicker="SIC AI Capstone · Grup 2 · HelioCast TR",
         fl_snow="Kar sonrası (>2 cm, son 72 saat)", fl_zero="Sıfır fiyat", fl_miss="Eksik hava verisi",
         fl_note="Bu günlerde: {z} sıfır fiyatlı saat, {s} kar sonrası saat, {m} eksik hava verisi saati. Bu saatler grafikte renkli arka planla işaretli.",
@@ -64,6 +66,61 @@ T = {
         cond={"missing weather data": "eksik hava verisi", "zero-price hours, over-forecast": "sıfır fiyat, fazla tahmin",
               "recent snow, over-forecast": "yakın zamanda kar, fazla tahmin", "cloud forecast / other": "bulut tahmini / diğer", "dusty day": "tozlu gün"},
         hard_limit="Sıfır fiyat ve kar örüntüleri test yılında bulundu; yeni veriyle doğrulanmalı.",
+        pl_intro="**Prototip:** kendi santralinin (ya da portföyünün) saatlik üretim verisini yükle. Uygulama o konumun arşivlenmiş "
+                 "DWD ICON hava tahminlerini indirir, projedeki yöntemle **santrale özel bir model** eğitir, son %20'lik dönemde "
+                 "başarısını ölçer ve **önümüzdeki 3 günü** tahmin eder.",
+        pl_note="Bu bir prototiptir: yüklenen veri kaydedilmez, yalnızca bu oturumda kullanılır. Hava verisi Open-Meteo'nun ücretsiz API'sinden "
+                "gelir; bu API yalnızca ticari olmayan kullanım içindir, ticari bir üründe ücretli plan gerekir.",
+        pl_mode="Veri", pl_ex="Örnek veri: Türkiye YEKDEM güneş toplamı (12 lokasyon)", pl_csv="Kendi CSV dosyam",
+        pl_ex_note="Örnek: projenin hedef serisi (EPİAŞ, Ocak 2024 – Ekim 2026) ve 12 hava lokasyonu. Geçmiş hava verisi hazır olduğu için eğitim birkaç saniye sürer.",
+        pl_upload="Saatlik üretim dosyası (CSV)", pl_up_help="Sütunlar: time (Türkiye saati), power_mw, isteğe bağlı capacity_mw. En az 120 gün, 22 Ocak 2024 sonrası.",
+        pl_tpl="⬇️ Şablon CSV", pl_cap="Kurulu güç (MWe)", pl_cap_help="CSV'de capacity_mw sütunu varsa o kullanılır.",
+        pl_locs="Santral konumları (portföy için birden fazla satır ekleyebilirsin; ağırlık = kurulu güç payı)",
+        pl_run="▶️ Modeli eğit ve tahmin et", pl_need="Önce bir CSV dosyası yükle.",
+        pl_s_load="Üretim verisi okunuyor…", pl_s_wx="Geçmiş hava tahminleri indiriliyor (Open-Meteo)…", pl_s_train="Modeller eğitiliyor (3 vade × 3 yüzdelik)…",
+        pl_s_fc="Güncel hava tahmini indiriliyor…", pl_done="Tamamlandı", pl_fail="Bir hata oldu",
+        pl_fc_fail="Güncel tahmin indirilemedi ({e}); geçmiş başarı sonuçları aşağıda.",
+        pl_res="Sonuçlar", pl_k_test="Test dönemi", pl_k_test_d="verinin son %20'si · {n} gündüz saati", pl_k_err="D+1 hata (LightGBM)", pl_k_err_d="persistence: %{v}",
+        pl_k_skill="Beceri (persistence'a göre)", pl_k_cov="%80 aralık kapsaması (D+1)", pl_k_cov_d="hedef %80",
+        pl_tbl_h="Vade", pl_tbl_n="Test saatleri", pl_tbl_e="LightGBM hata (%)", pl_tbl_p="Persistence hata (%)", pl_tbl_s="Beceri",
+        pl_tbl_c="%80 kapsama (%)", pl_tbl_w="%80 genişlik (%)",
+        pl_chart="Test döneminin son 14 günü (D+1)", pl_fc_title="Önümüzdeki 3 gün için tahmin", pl_fc_dl="⬇️ 3 günlük tahmini indir (CSV)",
+        pl_nolag="Veri güncel değil (son değer {d}); bu yüzden canlı tahmin geçmiş üretim bilgisi olmadan, yalnızca hava tahminiyle yapıldı.",
+        pl_method="Yöntem: hedef = üretim / kurulu güç; D+1/D+2/D+3 için sırasıyla 2/3/4 gün önceki ICON tahminleri (sızıntı yok); "
+                  "her vade için LightGBM q10/q50/q90; %80 bant split conformal ile kalibre; persistence = bir gün önceki aynı saat.",
+        pl_err_days="Yeterli veri yok: 22 Ocak 2024 sonrasında en az 120 gün gerekli.",
+        pl_err_cap="Üretim birçok saatte kurulu gücün üstünde; kurulu güç yanlış girilmiş olabilir (en yüksek üretim ≈ {v} MW).",
+        pl_err_csv="CSV okunamadı: {e}",
+        ev_title="Standart değerlendirme (11_evaluation)", ev_h="Vade", ev_rmse="RMSE beceri (CLIPER'a göre)",
+        ev_rmse_p="RMSE beceri (persistence'a göre)", ev_crps="CRPS beceri (CLIPER'a göre)", ev_dm="Diebold–Mariano p (CLIPER'a karşı)",
+        ev_days="LightGBM'in daha iyi olduğu gün (%)",
+        ev_rel="Yüzdeliklerin güvenilirliği (D+1)", ev_nom="Nominal yüzdelik", ev_obs="Gerçek değerin altında kaldığı pay",
+        ev_ideal="ideal", ev_raw="ham", ev_cal="kalibre",
+        ev_note="RMSE beceri skoru Yang ve ark. (2020) önerisi. CRPS, q10/q50/q90'dan interpolasyonla 19 yüzdelikle yaklaşık hesaplandı. "
+                "Diebold–Mariano: günlük kayıp farkı, Newey–West varyansı; p < 0,001 = fark istatistiksel olarak anlamlı.",
+        bid_intro="Gün öncesi piyasasına D+1 için **ne kadar teklif etmeli?** Türkiye'de dengesizlik fiyatı asimetrik (eksik üretim "
+                  "max(PTF, SMF) × 1,03, fazla üretim min(PTF, SMF) × 0,97) ve %10'u aşan sapmaya ek bedel var. Bu sekme, medyan teklif ile "
+                  "bu kurallara göre \"en iyi\" yüzdeliği seçen stratejileri test yılında karşılaştırıyor (12_bidding).",
+        bid_k_med="Medyan teklifin maliyeti", bid_k_best="En iyi uygulanabilir strateji", bid_k_up="Fiyat bilinseydi (üst sınır)",
+        bid_k_tol="%10 tolerans içinde kalan saat", bid_sub_med="D+1, test yılı, yaklaşık", bid_sub_up="tasarruf: %{v}",
+        bid_strat={"Median (q50)": "Medyan (q50)", "Newsvendor": "Newsvendor", "Tolerance-aware": "Tolerans duyarlı",
+                   "Tolerance-aware (ML prices)": "Tolerans duyarlı (ML fiyat)", "Upper bound (true prices)": "Üst sınır (gerçek fiyat)"},
+        bid_c_strat="Strateji", bid_c_cost="Toplam maliyet (M TL)", bid_c_save="Medyana göre tasarruf (%)", bid_c_tol="Tolerans içi saat (%)",
+        bid_c_short="Eksik kalınan saat (%)",
+        bid_month="Aylara göre maliyet (M TL)", bid_day="Bir günün teklifleri", bid_pick="Gün", bid_act="Gerçek",
+        bid_find="**Bulgu:** 10:00'da bilinen bilgiyle medyan teklif zaten neredeyse en iyisi; yüzdeliğe kaydırmak medyanı geçemiyor. "
+                 "Asıl değer, sistemin açık mı fazla mı vereceğini (SMF'nin PTF'ye göre yönünü) bilmekte: fiyatlar bilinseydi maliyet "
+                 "yaklaşık %{up} düşerdi. Bu, D+1 sistem yönü tahmininin ve Gün İçi Piyasası'nda düzeltmenin değerini gösteriyor.",
+        bid_note="Varsayımlar: saatlik uzlaştırma, her saat teklifin %10'u tolerans, YEKDEM ödemeleri yok. Maliyet = mükemmel tahmine göre kayıp; "
+                 "Maliyet ve etki sekmesindeki simetrik yaklaşımdan farklı bir tanım.",
+        live_intro="Her gün **10:05'te** (Türkiye saati) GitHub Actions ile otomatik çalışan gerçek tahmin: Open-Meteo'dan güncel ICON "
+                   "tahmini indirilir, D+1, D+2 ve D+3 üretilir ve kaydedilir. EPİAŞ verisi geldikçe geçmiş tahminler gerçekleşenle karşılaştırılır.",
+        live_none="Henüz canlı tahmin kaydı yok. GitHub'da **Actions → Daily HelioCast forecast → Run workflow** ile ilk çalıştırmayı başlatın.",
+        live_last="Son tahmin", live_issued="Yayın zamanı", live_chart="Güncel tahmin: önümüzdeki 3 gün (MW)",
+        live_score="Canlı karne (D+1)", live_noact="Gerçekleşen üretim henüz eklenmedi (EPİAŞ bilgileri GitHub Secrets'ta tanımlanınca otomatik gelir).",
+        live_c_day="Gün", live_c_err="Hata (% kapasite)", live_c_cov="%80 aralık kapsaması (%)", live_c_fc="Tahmin (MWh)", live_c_act="Gerçek (MWh)",
+        live_model="Canlı model, \"Kendi santralini dene\" sekmesindeki kompakt yöntemle (12 lokasyon, ICON, LightGBM q10/q50/q90) ulusal veride eğitilir. "
+                   "Güncel üretim verisi olmadığı için geçmiş üretim özellikleri kullanılmaz.",
         map_title="12 hava lokasyonu ve ağırlıkları", map_w="Ağırlık", map_note="Balon büyüklüğü = lokasyonun ulusal özetteki ağırlığı (kurulu güce göre). Her lokasyon için DWD ICON tahmini kullanılıyor.",
         day="Başlangıç günü", days="Gösterilecek gün sayısı", horizon="Vade", unit="Birim",
         unit_cf="Kapasite faktörü", unit_mw="MW", actual="Gerçek", band="%80 aralık (kalibre)",
@@ -113,7 +170,7 @@ Karşılaştırma: persistence, klimatoloji ve CLIPER.
                  "Test year: November 2025 – October 2026 (never seen in training).",
         k_err="D+1 mean error", k_err_d="CLIPER: {v:.1f}%", k_skill="Skill score (D+1)", k_skill_d="0 = as good as CLIPER",
         k_save="Yearly cost saving (D+1)", k_save_d="−{v:.1f}% (approximate)", k_months="Months better than CLIPER",
-        tabs=["📈 Forecast", "🎯 Accuracy", "⚠️ Where is it hard?", "🔍 Why this forecast?", "💰 Cost and impact", "🗺️ Project and data"],
+        tabs=["📈 Forecast", "🎯 Accuracy", "⚠️ Where is it hard?", "🔍 Why this forecast?", "💰 Cost and impact", "💹 Bidding strategy", "📡 Live forecast", "🗺️ Project and data", "🏭 Try your own plant"],
         kicker="SIC AI Capstone · Group 2 · HelioCast TR",
         fl_snow="After snow (>2 cm, last 72 h)", fl_zero="Zero price", fl_miss="Missing weather data",
         fl_note="In these days: {z} zero-price hours, {s} after-snow hours, {m} hours with missing weather data. They are shaded in the chart.",
@@ -138,6 +195,61 @@ Karşılaştırma: persistence, klimatoloji ve CLIPER.
         cond={"missing weather data": "missing weather data", "zero-price hours, over-forecast": "zero price, over-forecast",
               "recent snow, over-forecast": "recent snow, over-forecast", "cloud forecast / other": "cloud forecast / other", "dusty day": "dusty day"},
         hard_limit="The zero-price and snow patterns were found on the test year and should be confirmed on new data.",
+        pl_intro="**Prototype:** upload the hourly output of your own plant (or portfolio). The app downloads the archived DWD ICON "
+                 "forecasts for that location, trains a **plant-specific model** with the project's method, measures it on the last 20% "
+                 "of the period and forecasts **the next 3 days**.",
+        pl_note="This is a prototype: uploaded data is not stored and is used only in this session. Weather comes from Open-Meteo's free API, "
+                "which is for non-commercial use only; a commercial product needs a paid plan.",
+        pl_mode="Data", pl_ex="Example: Türkiye YEKDEM solar total (12 locations)", pl_csv="My own CSV file",
+        pl_ex_note="Example: the project's target series (EPİAŞ, January 2024 – October 2026) and its 12 weather locations. The weather history is ready, so training takes a few seconds.",
+        pl_upload="Hourly output file (CSV)", pl_up_help="Columns: time (Türkiye time), power_mw, optional capacity_mw. At least 120 days after 22 January 2024.",
+        pl_tpl="⬇️ Template CSV", pl_cap="Installed capacity (MWe)", pl_cap_help="If the CSV has a capacity_mw column, that is used.",
+        pl_locs="Plant locations (add several rows for a portfolio; weight = share of installed capacity)",
+        pl_run="▶️ Train the model and forecast", pl_need="Upload a CSV file first.",
+        pl_s_load="Reading output data…", pl_s_wx="Downloading archived weather forecasts (Open-Meteo)…", pl_s_train="Training models (3 horizons × 3 quantiles)…",
+        pl_s_fc="Downloading the latest weather forecast…", pl_done="Done", pl_fail="Something went wrong",
+        pl_fc_fail="The latest forecast could not be downloaded ({e}); the back-test results are below.",
+        pl_res="Results", pl_k_test="Test period", pl_k_test_d="last 20% of the data · {n} daylight hours", pl_k_err="D+1 error (LightGBM)", pl_k_err_d="persistence: {v}%",
+        pl_k_skill="Skill (vs persistence)", pl_k_cov="80% interval coverage (D+1)", pl_k_cov_d="target 80%",
+        pl_tbl_h="Horizon", pl_tbl_n="Test hours", pl_tbl_e="LightGBM error (%)", pl_tbl_p="Persistence error (%)", pl_tbl_s="Skill",
+        pl_tbl_c="80% coverage (%)", pl_tbl_w="80% width (%)",
+        pl_chart="Last 14 days of the test period (D+1)", pl_fc_title="Forecast for the next 3 days", pl_fc_dl="⬇️ Download the 3-day forecast (CSV)",
+        pl_nolag="The data is not up to date (last value {d}), so the live forecast uses the weather forecast only, without recent output.",
+        pl_method="Method: target = output / installed capacity; D+1/D+2/D+3 use ICON forecasts made 2/3/4 days earlier (no leakage); "
+                  "LightGBM q10/q50/q90 per horizon; 80% band calibrated with split conformal; persistence = same hour one day earlier.",
+        pl_err_days="Not enough data: at least 120 days after 22 January 2024 are needed.",
+        pl_err_cap="Output is above the installed capacity in many hours; the capacity may be wrong (highest output ≈ {v} MW).",
+        pl_err_csv="The CSV could not be read: {e}",
+        ev_title="Standard evaluation (11_evaluation)", ev_h="Horizon", ev_rmse="RMSE skill (vs CLIPER)",
+        ev_rmse_p="RMSE skill (vs persistence)", ev_crps="CRPS skill (vs CLIPER)", ev_dm="Diebold–Mariano p (vs CLIPER)",
+        ev_days="Days LightGBM better (%)",
+        ev_rel="Reliability of the quantiles (D+1)", ev_nom="Nominal quantile level", ev_obs="Share of actuals below the quantile",
+        ev_ideal="ideal", ev_raw="raw", ev_cal="calibrated",
+        ev_note="RMSE skill score as recommended by Yang et al. (2020). CRPS approximated with 19 quantiles interpolated from q10/q50/q90. "
+                "Diebold–Mariano: daily loss differential, Newey–West variance; p < 0.001 = the difference is statistically significant.",
+        bid_intro="**How much should be offered** in the day-ahead market for D+1? In Türkiye the imbalance price is asymmetric (shortfall "
+                  "max(PTF, SMF) × 1.03, surplus min(PTF, SMF) × 0.97) and deviations beyond 10% pay an extra charge. This tab compares the "
+                  "median bid with strategies that pick the \"best\" quantile under these rules, over the test year (12_bidding).",
+        bid_k_med="Cost of the median bid", bid_k_best="Best feasible strategy", bid_k_up="If prices were known (upper bound)",
+        bid_k_tol="Hours within the 10% tolerance", bid_sub_med="D+1, test year, approximate", bid_sub_up="saving: {v}%",
+        bid_strat={"Median (q50)": "Median (q50)", "Newsvendor": "Newsvendor", "Tolerance-aware": "Tolerance-aware",
+                   "Tolerance-aware (ML prices)": "Tolerance-aware (ML prices)", "Upper bound (true prices)": "Upper bound (true prices)"},
+        bid_c_strat="Strategy", bid_c_cost="Total cost (M TL)", bid_c_save="Saving vs median (%)", bid_c_tol="Hours within tolerance (%)",
+        bid_c_short="Short hours (%)",
+        bid_month="Cost by month (M TL)", bid_day="Bids for one day", bid_pick="Day", bid_act="Actual",
+        bid_find="**Finding:** with the information available at 10:00, the median bid is already close to the best; shifting to another quantile "
+                 "does not beat it. The real value lies in knowing whether the system will be short or long (the direction of SMF vs PTF): "
+                 "with known prices the cost would fall by about {up}%. This shows the value of a D+1 system-direction forecast and of intraday correction.",
+        bid_note="Assumptions: hourly settlement, tolerance 10% of the bid in every hour, no YEKDEM payments. Cost = loss vs a perfect forecast; "
+                 "a different definition from the symmetric one in the Cost and impact tab.",
+        live_intro="A real forecast that runs automatically **every day at 10:05** (Türkiye time) with GitHub Actions: the latest ICON forecast is "
+                   "downloaded from Open-Meteo, D+1, D+2 and D+3 are produced and saved. As EPİAŞ data arrives, past forecasts are scored.",
+        live_none="No live forecast yet. Start the first run on GitHub: **Actions → Daily HelioCast forecast → Run workflow**.",
+        live_last="Latest forecast", live_issued="Issued", live_chart="Current forecast: the next 3 days (MW)",
+        live_score="Live scorecard (D+1)", live_noact="Actual output not added yet (it arrives automatically once the EPİAŞ details are set as GitHub Secrets).",
+        live_c_day="Day", live_c_err="Error (% of capacity)", live_c_cov="80% interval coverage (%)", live_c_fc="Forecast (MWh)", live_c_act="Actual (MWh)",
+        live_model="The live model uses the compact method of the \"Try your own plant\" tab (12 locations, ICON, LightGBM q10/q50/q90), trained on the "
+                   "national data. Recent output is not available, so no past-output features are used.",
         map_title="12 weather locations and their weights", map_w="Weight", map_note="Bubble size = the location's weight in the national summary (by installed capacity). Each location uses the DWD ICON forecast.",
         day="Start day", days="Days to show", horizon="Horizon", unit="Unit",
         unit_cf="Capacity factor", unit_mw="MW", actual="Actual", band="80% interval (calibrated)",
@@ -209,6 +321,10 @@ def load():
     err = {k: pd.read_csv(DATA / f"{k}.csv") for k in ["error_by_weather_type", "error_after_snow", "error_missing_weather",
                                                        "error_zero_price_matched", "error_zero_price_shares", "error_worst_days_d1"]}
     err["profile"] = pd.read_csv(DATA / "demo_zero_price_profile.csv")
+    for k in ["eval_rmse_skill", "eval_crps", "eval_diebold_mariano", "eval_reliability", "bidding_summary_d1", "bidding_by_month_d1"]:
+        err[k] = pd.read_csv(DATA / f"{k}.csv")
+    err["bid_hourly"] = pd.read_parquet(DATA / "bidding_hourly_d1.parquet")
+    err["bid_hourly"]["time_utc"] = pd.to_datetime(err["bid_hourly"]["time_utc"], utc=True)
     pts = pd.read_csv(DATA / "weather_points.csv")
     outline = json.loads((DATA / "turkey_outline.json").read_text())
     return pred, shap_df, m_h, m_m, m_s, c_h, c_m, sdg, cal, err, pts, outline
@@ -255,7 +371,7 @@ kpi(k[1], L["k_skill"], fmt(d1["LightGBM skill"], 2), L["k_skill_d"])
 kpi(k[2], L["k_save"], f"{fmt(cd1['savings_vs_cliper_m_tl'])} M TL", L["k_save_d"].replace("{v:.1f}", fmt(cd1["savings_vs_cliper_pct"])))
 kpi(k[3], L["k_months"], f"{int((m_m[m_m.horizon == 1]['LightGBM skill'] > 0).sum())} / 12", "D+1")
 
-tab1, tab2, tab_hard, tab3, tab4, tab5 = st.tabs(L["tabs"])
+tab1, tab2, tab_hard, tab3, tab4, tab_bid, tab_live, tab5, tab_plant = st.tabs(L["tabs"])
 
 # --------------------------------------------------------------------------- tab 1: forecast
 with tab1:
@@ -363,6 +479,28 @@ with tab2:
                                  marker=dict(color=INK, size=10, symbol="diamond"), name="CLIPER D+1"))
         fig.update_yaxes(title=L["nmae_axis"])
         st.plotly_chart(style(fig, 360), width="stretch")
+
+    st.subheader(L["ev_title"])
+    sk, cr, dm = err["eval_rmse_skill"], err["eval_crps"], err["eval_diebold_mariano"]
+    crc = cr[cr.interval == "calibrated"].set_index("horizon")
+    dmc = dm[(dm.reference == "cliper") & (dm.loss == "absolute")].set_index("horizon")
+    pfmt = lambda v: "< 0,001" if (v < 0.001 and L is T["tr"]) else ("< 0.001" if v < 0.001 else fmt(v, 3))
+    st.dataframe(pd.DataFrame({L["ev_h"]: sk.horizon, L["ev_rmse"]: [fmt(v, 2) for v in sk["RMSE skill vs CLIPER"]],
+                              L["ev_rmse_p"]: [fmt(v, 2) for v in sk["RMSE skill vs persistence"]],
+                              L["ev_crps"]: [fmt(crc.loc[h, "CRPS skill vs CLIPER"], 2) for h in sk.horizon],
+                              L["ev_dm"]: [pfmt(dmc.loc[h, "p-value"]) for h in sk.horizon],
+                              L["ev_days"]: [fmt(dmc.loc[h, "days LightGBM better %"]) for h in sk.horizon]}),
+                hide_index=True, width="stretch")
+    a, b = st.columns([1, 1])
+    a.caption(L["ev_note"])
+    rl = err["eval_reliability"]
+    fig = go.Figure()
+    fig.add_trace(go.Scatter(x=[0, 1], y=[0, 1], mode="lines", line=dict(color=GRAY, dash="dash", width=1), name=L["ev_ideal"]))
+    for name, col, lab in [("raw", ORANGE, L["ev_raw"]), ("calibrated", BLUE, L["ev_cal"])]:
+        g = rl[(rl.interval == name) & (rl.horizon == 1)]
+        fig.add_trace(go.Scatter(x=g.nominal, y=g.observed, mode="lines+markers", line=dict(color=col, width=2), name=lab))
+    fig.update_layout(title=L["ev_rel"]); fig.update_xaxes(title=L["ev_nom"], range=[0, 1]); fig.update_yaxes(title=L["ev_obs"], range=[0, 1])
+    b.plotly_chart(style(fig, 340), width="stretch")
 
 
 # --------------------------------------------------------------------------- tab: where is it hard?
@@ -507,6 +645,90 @@ with tab4:
     kpi(k[2], L["co2"], f"{fmt(s1['sdg13_co2_avoided_ton_low'] / 1000, 0)}–{fmt(s1['sdg13_co2_avoided_ton_high'] / 1000, 0)} kt CO₂", L["co2_d"])
     st.caption(L["c_note"])
 
+# --------------------------------------------------------------------------- tab: bidding strategy
+with tab_bid:
+    st.markdown(L["bid_intro"])
+    bs = err["bidding_summary_d1"].set_index("strategy")
+    feas = bs.drop(index="Upper bound (true prices)")
+    best = feas["total cost M TL"].idxmin()
+    k = st.columns(4)
+    kpi(k[0], L["bid_k_med"], f"{fmt(bs.loc['Median (q50)', 'total cost M TL'])} M TL", L["bid_sub_med"])
+    kpi(k[1], L["bid_k_best"], f"{fmt(feas.loc[best, 'total cost M TL'])} M TL",
+        L["bid_strat"][best] + " · " + L["bid_sub_up"].replace("{v}", fmt(feas.loc[best, "saving vs median %"], 2)))
+    kpi(k[2], L["bid_k_up"], f"{fmt(bs.loc['Upper bound (true prices)', 'total cost M TL'])} M TL",
+        L["bid_sub_up"].replace("{v}", fmt(bs.loc["Upper bound (true prices)", "saving vs median %"])))
+    kpi(k[3], L["bid_k_tol"], f"{fmt(bs.loc['Median (q50)', 'hours within 10% tolerance %'])}%", L["bid_strat"]["Median (q50)"])
+    st.markdown(L["bid_find"].replace("{up}", fmt(bs.loc["Upper bound (true prices)", "saving vs median %"], 0)))
+    st.dataframe(pd.DataFrame({L["bid_c_strat"]: [L["bid_strat"][s_] for s_ in bs.index],
+                               L["bid_c_cost"]: [fmt(v) for v in bs["total cost M TL"]],
+                               L["bid_c_save"]: [fmt(v) for v in bs["saving vs median %"]],
+                               L["bid_c_tol"]: [fmt(v) for v in bs["hours within 10% tolerance %"]],
+                               L["bid_c_short"]: [fmt(v) for v in bs["short hours %"]]}), hide_index=True, width="stretch")
+    a, b = st.columns(2)
+    with a:
+        bm = err["bidding_by_month_d1"]
+        fig = go.Figure()
+        for s_, col in [("Median (q50)", GRAY), ("Tolerance-aware (ML prices)", BLUE), ("Upper bound (true prices)", AQUA)]:
+            fig.add_trace(go.Bar(x=bm.ym, y=bm[s_] if s_ in bm else None, name=L["bid_strat"][s_], marker_color=col))
+        fig.update_layout(title=L["bid_month"], barmode="group"); fig.update_yaxes(title="M TL")
+        st.plotly_chart(style(fig, 360), width="stretch")
+    with b:
+        bh = err["bid_hourly"].copy(); bh["t"] = bh.time_utc.dt.tz_convert(TR_TZ)
+        days_b = sorted(bh.t.dt.date.unique())
+        dsel = st.selectbox(L["bid_pick"], days_b, index=days_b.index(pd.Timestamp("2026-05-24").date()) if pd.Timestamp("2026-05-24").date() in days_b else 0, key="bid_day")
+        g = bh[bh.t.dt.date == dsel]
+        fig = go.Figure()
+        fig.add_trace(go.Scatter(x=g.t, y=g.cf_true * g.capacity_mw, mode="markers", marker=dict(color=INK, size=6), name=L["bid_act"]))
+        for s_, col, dash in [("Median (q50)", GRAY, "solid"), ("Tolerance-aware (ML prices)", BLUE, "solid"), ("Upper bound (true prices)", AQUA, "dot")]:
+            fig.add_trace(go.Scatter(x=g.t, y=g[f"bid_{s_}"] * g.capacity_mw, mode="lines", line=dict(color=col, dash=dash, width=2), name=L["bid_strat"][s_]))
+        fig.update_layout(title=L["bid_day"], hovermode="x unified"); fig.update_yaxes(title="MW")
+        st.plotly_chart(style(fig, 360), width="stretch")
+    st.caption(L["bid_note"])
+
+# --------------------------------------------------------------------------- tab: live forecast
+with tab_live:
+    st.markdown(L["live_intro"])
+    logp, actp = DATA / "live" / "forecast_log.csv", DATA / "live" / "actuals.csv"
+    if not logp.exists():
+        st.info(L["live_none"])
+    else:
+        lg = pd.read_csv(logp); lg["time_utc"] = pd.to_datetime(lg.time_utc, utc=True); lg["t"] = lg.time_utc.dt.tz_convert(TR_TZ)
+        last = lg[lg.issue_date == lg.issue_date.max()].sort_values("t")
+        k = st.columns(3)
+        kpi(k[0], L["live_last"], str(last.issue_date.iloc[0]), f"{L['live_issued']}: {last.issue_time_tr.iloc[0]}")
+        for i, h in enumerate([1, 2, 3][:2], start=1):
+            gh = last[last.horizon == h]
+            kpi(k[i], f"D+{h} (MWh)", fmt((gh.q50 * gh.capacity_mw).sum(), 0), f"{gh.t.iloc[0]:%d.%m.%Y}")
+        fig = go.Figure()
+        mw = lambda c: last[c] * last.capacity_mw
+        fig.add_trace(go.Scatter(x=last.t, y=mw("q90"), line=dict(width=0), showlegend=False, hoverinfo="skip"))
+        fig.add_trace(go.Scatter(x=last.t, y=mw("q10"), fill="tonexty", fillcolor="rgba(37,125,224,0.18)", line=dict(width=0), name=L["band"]))
+        fig.add_trace(go.Scatter(x=last.t, y=mw("q50"), line=dict(color=BLUE, width=2.5), name="LightGBM"))
+        if actp.exists():
+            ac = pd.read_csv(actp); ac["time_utc"] = pd.to_datetime(ac.time_utc, utc=True)
+            acl = ac[ac.time_utc >= last.time_utc.min()]
+            if len(acl):
+                fig.add_trace(go.Scatter(x=acl.time_utc.dt.tz_convert(TR_TZ), y=acl.actual_mw, mode="markers", marker=dict(color=INK, size=5), name=L["actual"]))
+        fig.update_layout(title=L["live_chart"], hovermode="x unified"); fig.update_yaxes(title="MW")
+        st.plotly_chart(style(fig, 380), width="stretch")
+        st.subheader(L["live_score"])
+        if not actp.exists():
+            st.caption(L["live_noact"])
+        else:
+            j = lg[lg.horizon == 1].merge(ac, on="time_utc", how="inner")
+            j = j[j.q50 > 0]
+            if j.empty:
+                st.caption(L["live_noact"])
+            else:
+                j["day"] = j.t.dt.strftime("%Y-%m-%d")
+                j["fc"] = j.q50 * j.capacity_mw
+                sc = j.groupby("day").apply(lambda g: pd.Series({
+                    L["live_c_err"]: fmt(100 * (g.fc - g.actual_mw).abs().mean() / g.capacity_mw.mean()),
+                    L["live_c_cov"]: fmt(100 * ((g.actual_mw >= g.q10 * g.capacity_mw) & (g.actual_mw <= g.q90 * g.capacity_mw)).mean()),
+                    L["live_c_fc"]: fmt(g.fc.sum(), 0), L["live_c_act"]: fmt(g.actual_mw.sum(), 0)}))
+                st.dataframe(sc.sort_index(ascending=False).reset_index().rename(columns={"day": L["live_c_day"]}), hide_index=True, width="stretch")
+    st.caption(L["live_model"])
+
 # --------------------------------------------------------------------------- tab 5: about
 LABEL_POS = {"kny": "top left", "krm": "bottom left", "aks": "top center", "nig": "bottom right", "kys": "top right",
              "ank": "top center", "afn": "bottom center", "ant": "bottom center", "gaz": "bottom center",
@@ -533,3 +755,150 @@ with tab5:
         st.caption(L["map_note"])
     with b:
         st.markdown(L["about"])
+
+
+# --------------------------------------------------------------------------- tab: try your own plant
+@st.cache_data(show_spinner=False, ttl=7 * 24 * 3600, max_entries=50)
+def cached_history(lat, lon, start, end):
+    return plant.fetch_history(lat, lon, start, end)
+
+
+@st.cache_data(show_spinner=False, ttl=3600, max_entries=50)
+def cached_forecast(lat, lon, hour_key):
+    return plant.fetch_forecast(lat, lon)
+
+
+@st.cache_data(show_spinner=False)
+def example_inputs():
+    ex = pd.read_parquet(DATA / "example_weather_features.parquet")
+    ex["time_utc"] = pd.to_datetime(ex["time_utc"], utc=True)
+    nat = pd.read_parquet(DATA / "example_national.parquet")
+    nat["time_utc"] = pd.to_datetime(nat["time_utc"], utc=True)
+    nat = nat.set_index("time_utc")
+    return ex, (nat.power_mw / nat.capacity_mw).clip(0, 1.1), nat.capacity_mw
+
+
+def run_plant(mode, up, cap_in, locs, status):
+    tr = L is T["tr"]
+    status.write(L["pl_s_load"])
+    if mode == "example":
+        ex, cf, cap = example_inputs()
+        wx = {h: g.drop(columns="horizon").set_index("time_utc") for h, g in ex.groupby("horizon")}
+        locs = pts.copy()
+    else:
+        try:
+            cf, cap = plant.read_user_csv(up, cap_in)
+        except ValueError as e:
+            if str(e).startswith("capacity:"):
+                raise ValueError(L["pl_err_cap"].replace("{v}", fmt(float(str(e).split(":")[1])))) from None
+            raise
+        cf = cf[cf.index >= plant.ARCHIVE_START]
+        if cf.index.normalize().nunique() < 120:
+            raise ValueError(L["pl_err_days"])
+        status.write(L["pl_s_wx"])
+        end = min(cf.index.max(), pd.Timestamp.now(tz="UTC") - pd.Timedelta(days=5)) + pd.Timedelta(days=1)
+        raws = [cached_history(float(r.lat), float(r.lon), f"{cf.index.min():%Y-%m-%d}", f"{end:%Y-%m-%d}") for r in locs.itertuples()]
+        wx = plant.weather_features(raws, locs, pd.DatetimeIndex(cf.index),
+                                    {h: f"_previous_day{d}" for h, d in plant.HORIZON_TO_DAY.items()})
+    status.write(L["pl_s_train"])
+    frames = {h: plant.calendar_and_lags(f.copy(), cf, h) for h, f in wx.items()}
+    recent = cf.index.max() >= pd.Timestamp.now(tz="UTC") - pd.Timedelta(days=3)
+    out, models = plant.train_and_test(frames, cf, live_lags=recent)
+    status.write(L["pl_s_fc"])
+    fc, fc_err = None, None
+    try:
+        key = pd.Timestamp.now(tz="UTC").floor("h").isoformat()
+        fc_raws = [cached_forecast(float(r.lat), float(r.lon), key) for r in locs.itertuples()]
+        fc = plant.forecast_next_days(models, {h: o["Q"] for h, o in out.items()}, fc_raws, locs, cf)
+        fc["capacity_mw"] = float(cap.iloc[-1])
+    except Exception as e:  # keep the back-test even if the live call fails
+        fc_err = str(e)[:160]
+    return dict(out=out, fc=fc, fc_err=fc_err, recent=recent, last=cf.index.max(), cap=float(cap.iloc[-1]))
+
+
+with tab_plant:
+    st.markdown(L["pl_intro"])
+    st.caption(L["pl_note"])
+    mode = st.radio(L["pl_mode"], ["example", "csv"], format_func=lambda m: L["pl_ex"] if m == "example" else L["pl_csv"],
+                    horizontal=True, key="pl_mode")
+    up, cap_in, locs_in = None, 10.0, None
+    if mode == "example":
+        st.caption(L["pl_ex_note"])
+    else:
+        c1, c2 = st.columns([1.4, 1])
+        up = c1.file_uploader(L["pl_upload"], type=["csv"], help=L["pl_up_help"])
+        tpl = pd.DataFrame({"time": pd.date_range("2025-06-01", periods=48, freq="h").strftime("%Y-%m-%d %H:%M"),
+                            "power_mw": np.round(np.clip(np.sin(np.linspace(0, 4 * np.pi, 48) - np.pi / 2) * 6 + 3, 0, None), 2),
+                            "capacity_mw": 10.0})
+        c1.download_button(L["pl_tpl"], tpl.to_csv(index=False).encode("utf-8-sig"), "heliocast_template.csv", "text/csv")
+        cap_in = c2.number_input(L["pl_cap"], min_value=0.1, value=10.0, step=0.5, help=L["pl_cap_help"])
+        st.caption(L["pl_locs"])
+        locs_in = st.data_editor(pd.DataFrame([{"name": "Santral 1" if L is T["tr"] else "Plant 1", "lat": 37.71, "lon": 33.55, "weight": 1.0}]),
+                                 num_rows="dynamic", key="pl_locs", width="stretch",
+                                 column_config={"lat": st.column_config.NumberColumn(min_value=35.5, max_value=42.5, format="%.3f"),
+                                                "lon": st.column_config.NumberColumn(min_value=25.5, max_value=45.0, format="%.3f"),
+                                                "weight": st.column_config.NumberColumn(min_value=0.0, format="%.2f")})
+    if st.button(L["pl_run"], type="primary"):
+        if mode == "csv" and up is None:
+            st.warning(L["pl_need"])
+        else:
+            with st.status(L["pl_run"].replace("▶️ ", ""), expanded=True) as status:
+                try:
+                    locs = None if locs_in is None else locs_in.dropna(subset=["lat", "lon"]).assign(
+                        weight=lambda d: d.weight.fillna(1.0)).reset_index(drop=True)
+                    st.session_state["plant_res"] = run_plant(mode, up, cap_in, locs, status)
+                    st.session_state["plant_mode"] = mode
+                    status.update(label=L["pl_done"], state="complete", expanded=False)
+                except Exception as e:
+                    st.session_state.pop("plant_res", None)
+                    status.update(label=L["pl_fail"], state="error")
+                    st.error(str(e) if isinstance(e, ValueError) else L["pl_err_csv"].format(e=str(e)[:200]))
+
+    res = st.session_state.get("plant_res")
+    if res is not None and st.session_state.get("plant_mode") == mode:
+        out = res["out"]; o1 = out[1]
+        st.subheader(L["pl_res"])
+        k = st.columns(4)
+        kpi(k[0], L["pl_k_test"], f"{o1['test_start']:%m/%y}–{o1['test_end']:%m/%y}", L["pl_k_test_d"].replace("{n}", f"{o1['n_test']:,}".replace(",", ".")))
+        kpi(k[1], L["pl_k_err"], f"{fmt(o1['nmae'])}%", L["pl_k_err_d"].replace("{v}", fmt(o1["nmae_pers"])))
+        kpi(k[2], L["pl_k_skill"], fmt(o1["skill"], 2), "D+1")
+        kpi(k[3], L["pl_k_cov"], f"{fmt(o1['coverage'])}%", L["pl_k_cov_d"])
+        st.dataframe(pd.DataFrame({L["pl_tbl_h"]: [f"D+{h}" for h in out], L["pl_tbl_n"]: [o["n_test"] for o in out.values()],
+                                   L["pl_tbl_e"]: [fmt(o["nmae"]) for o in out.values()], L["pl_tbl_p"]: [fmt(o["nmae_pers"]) for o in out.values()],
+                                   L["pl_tbl_s"]: [fmt(o["skill"], 2) for o in out.values()], L["pl_tbl_c"]: [fmt(o["coverage"]) for o in out.values()],
+                                   L["pl_tbl_w"]: [fmt(o["width"]) for o in out.values()]}), hide_index=True, width="stretch")
+
+        r = o1["result"]; r = r[r.index >= r.index.max() - pd.Timedelta(days=14)]
+        r = r.reindex(pd.date_range(r.index.min(), r.index.max(), freq="h"))      # gaps at night, no lines across them
+        tt = r.index.tz_convert(TR_TZ)
+        fig = go.Figure()
+        fig.add_trace(go.Scatter(x=tt, y=r.q90, line=dict(width=0), showlegend=False, hoverinfo="skip"))
+        fig.add_trace(go.Scatter(x=tt, y=r.q10, fill="tonexty", fillcolor="rgba(37,125,224,0.18)", line=dict(width=0), name=L["band"]))
+        fig.add_trace(go.Scatter(x=tt, y=r.q50, line=dict(color=BLUE, width=2.5), name="LightGBM"))
+        fig.add_trace(go.Scatter(x=tt, y=r.lag_same_hour, line=dict(color=GRAY, width=1.5, dash="dot"), name="Persistence"))
+        fig.add_trace(go.Scatter(x=tt, y=r.cf, mode="markers", marker=dict(color=INK, size=4), name=L["actual"]))
+        fig.update_layout(title=L["pl_chart"], hovermode="x unified"); fig.update_yaxes(title=L["unit_cf"])
+        st.plotly_chart(style(fig, 400), width="stretch")
+
+        if res["fc"] is not None:
+            f = res["fc"].copy(); f["t"] = pd.to_datetime(f.time_utc, utc=True).dt.tz_convert(TR_TZ)
+            f = f.sort_values("t").drop_duplicates("t", keep="first")       # each hour from its own horizon
+            mw = lambda c: f[c] * f.capacity_mw
+            fig = go.Figure()
+            fig.add_trace(go.Scatter(x=f.t, y=mw("q90"), line=dict(width=0), showlegend=False, hoverinfo="skip"))
+            fig.add_trace(go.Scatter(x=f.t, y=mw("q10"), fill="tonexty", fillcolor="rgba(37,125,224,0.18)", line=dict(width=0), name=L["band"]))
+            fig.add_trace(go.Scatter(x=f.t, y=mw("q50"), line=dict(color=BLUE, width=2.5), name="LightGBM", mode="lines",
+                                     customdata=f.horizon, hovertemplate="%{y:.1f} MW (D+%{customdata})<extra></extra>"))
+            fig.update_layout(title=L["pl_fc_title"], hovermode="x unified"); fig.update_yaxes(title="MW")
+            st.plotly_chart(style(fig, 380), width="stretch")
+            if not res["recent"]:
+                st.caption(L["pl_nolag"].format(d=f"{res['last'].tz_convert(TR_TZ):%d.%m.%Y}"))
+            tr = L is T["tr"]
+            dl = pd.DataFrame({"time_tr": f.t.dt.strftime("%Y-%m-%d %H:%M"), "horizon": "D+" + f.horizon.astype(str),
+                               "forecast_mw": mw("q50").round(2), "q10_mw": mw("q10").round(2), "q90_mw": mw("q90").round(2),
+                               "forecast_cf": f.q50.round(4)})
+            st.download_button(L["pl_fc_dl"], dl.to_csv(index=False, sep=";" if tr else ",", decimal="," if tr else ".").encode("utf-8-sig"),
+                               "heliocast_next3days.csv", "text/csv")
+        elif res["fc_err"]:
+            st.warning(L["pl_fc_fail"].format(e=res["fc_err"]))
+        st.caption(L["pl_method"] + f" ({plant.ENGINE})")
