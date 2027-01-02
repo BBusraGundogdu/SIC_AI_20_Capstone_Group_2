@@ -27,12 +27,12 @@ T = {
         k_save="Yıllık maliyet tasarrufu (D+1)", k_save_d="−{v:.1f}% (yaklaşık)", k_months="CLIPER'dan iyi olduğu ay",
         tabs=["📈 Tahmin", "🎯 Başarı", "🔍 Neden bu tahmin?", "💰 Maliyet ve etki", "ℹ️ Hakkında"],
         day="Başlangıç günü", days="Gösterilecek gün sayısı", horizon="Vade", unit="Birim",
-        unit_cf="Kapasite faktörü", unit_mw="MW", actual="Gerçek", band="%80 aralık (ham)",
+        unit_cf="Kapasite faktörü", unit_mw="MW", actual="Gerçek", band="%80 aralık (kalibre)",
         f_title="Gerçek üretim ve tahminler", hour_axis="Tarih ve saat (Türkiye saati)",
         sel_err="Seçilen günlerde ortalama hata", sel_cost="Seçilen günlerde yaklaşık dengesizlik maliyeti",
-        raw_note="Not: %80 aralık henüz kalibre edilmedi; şu an saatlerin yaklaşık %71–75'inde tutuyor. Kalibrasyon sonrası güncellenecek.",
+        band_note="Mavi bant %80 aralık: split conformal yöntemle kalibre edildi. Test yılında gerçek üretim saatlerin %81–82'sinde bu bandın içinde kaldı (hedef %80).",
         by_h="Vadeye göre sonuçlar (test yılı, gündüz saatleri)", by_m="Aylara göre beceri skoru (CLIPER'a göre)",
-        by_s="Mevsime göre hata (nMAE)", model="Model", skill="Beceri", cov="%80 kapsama (ham)", width="%80 genişlik (ham)",
+        by_s="Mevsime göre hata (nMAE)", model="Model", skill="Beceri", cov="%80 kapsama (%)", width="%80 genişlik (kapasitenin %'si)",
         seasons={"Winter": "Kış", "Spring": "İlkbahar", "Summer": "Yaz", "Autumn": "Sonbahar"},
         nmae_axis="nMAE (kurulu gücün %'si)", skill_axis="Beceri skoru", month_axis="Test ayı",
         why_intro="Bir saat seçin: model önce ortalama bir değerle başlar, sonra her bilgi grubu tahmini yukarı ya da aşağı iter. "
@@ -61,6 +61,7 @@ kurulu gücün oranı (kapasite faktörü) olarak 1, 2 ve 3 gün öncesinden tah
 **Nasıl?** Açık veriler: EPİAŞ (üretim, fiyat), Open-Meteo arşivlenmiş DWD ICON hava tahminleri (12 lokasyon), pvlib (güneş konumu).
 Model: quantile LightGBM (her vade ve %10/%50/%90 için ayrı model), 126 özellik, her test ayı için yeniden eğitim.
 Karşılaştırma: persistence, klimatoloji ve CLIPER.
+%80 belirsizlik aralığı split conformal yöntemle (CQR) kalibre edildi; nokta tahmini değişmedi.
 
 **Sızıntı yok:** Her tahmin, D günü saat 10:00'da gerçekten bilinen bilgilerle yapılır (2–4 gün önceki hava tahminleri, D−1 23:00'e kadarki üretim).
 
@@ -75,12 +76,12 @@ Karşılaştırma: persistence, klimatoloji ve CLIPER.
         k_save="Yearly cost saving (D+1)", k_save_d="−{v:.1f}% (approximate)", k_months="Months better than CLIPER",
         tabs=["📈 Forecast", "🎯 Accuracy", "🔍 Why this forecast?", "💰 Cost and impact", "ℹ️ About"],
         day="Start day", days="Days to show", horizon="Horizon", unit="Unit",
-        unit_cf="Capacity factor", unit_mw="MW", actual="Actual", band="80% interval (raw)",
+        unit_cf="Capacity factor", unit_mw="MW", actual="Actual", band="80% interval (calibrated)",
         f_title="Actual output and forecasts", hour_axis="Date and hour (Türkiye time)",
         sel_err="Mean error over the selected days", sel_cost="Approximate imbalance cost over the selected days",
-        raw_note="Note: the 80% interval is not calibrated yet; it currently holds in about 71–75% of hours. It will be updated after calibration.",
+        band_note="The blue band is the 80% interval, calibrated with split conformal prediction. In the test year actual output fell inside it in 81–82% of hours (target 80%).",
         by_h="Results by horizon (test year, daylight hours)", by_m="Skill score by month (vs CLIPER)",
-        by_s="Error by season (nMAE)", model="Model", skill="Skill", cov="80% coverage (raw)", width="80% width (raw)",
+        by_s="Error by season (nMAE)", model="Model", skill="Skill", cov="80% coverage (%)", width="80% width (% of capacity)",
         seasons={"Winter": "Winter", "Spring": "Spring", "Summer": "Summer", "Autumn": "Autumn"},
         nmae_axis="nMAE (% of capacity)", skill_axis="Skill score", month_axis="Test month",
         why_intro="Pick an hour: the model starts from an average value, then each group of inputs pushes the forecast up or down. "
@@ -107,6 +108,7 @@ installed capacity (capacity factor), 1, 2 and 3 days ahead.
 **How:** open data from EPİAŞ (generation, prices), archived DWD ICON weather forecasts from Open-Meteo (12 locations) and
 pvlib (sun position). Model: quantile LightGBM (separate models per horizon and for 10% / 50% / 90%), 126 features,
 retrained for every test month. Compared against persistence, climatology and CLIPER.
+The 80% uncertainty interval is calibrated with split conformal prediction (CQR); the point forecast is unchanged.
 
 **No leakage:** every forecast uses only what was known at 10:00 on the issue day (weather forecasts made 2–4 days earlier,
 generation up to 23:00 the day before).
@@ -135,10 +137,12 @@ def load():
     c_h = pd.read_csv(DATA / "cost_impact_by_horizon.csv")
     c_m = pd.read_csv(DATA / "cost_impact_by_horizon_month.csv")
     sdg = json.loads((DATA / "sdg_impact_summary.json").read_text())
-    return pred, shap_df, m_h, m_m, m_s, c_h, c_m, sdg
+    cal = pd.read_csv(DATA / "calibration_by_horizon.csv")
+    cal = cal[cal.method == "split"]          # chosen calibration method
+    return pred, shap_df, m_h, m_m, m_s, c_h, c_m, sdg, cal
 
 
-pred, shap_df, m_h, m_m, m_s, c_h, c_m, sdg = load()
+pred, shap_df, m_h, m_m, m_s, c_h, c_m, sdg, cal = load()
 
 lang = st.sidebar.radio("Dil / Language", ["Türkçe", "English"], horizontal=True)
 L = T["tr" if lang == "Türkçe" else "en"]
@@ -212,7 +216,7 @@ with tab1:
         kpi(m1, L["sel_err"] + " (LightGBM)", f"{fmt(e_l)}%", f"CLIPER: {fmt(e_c)}%")
         kpi(m2, L["sel_cost"] + " (LightGBM)", f"{fmt(cost('cf_pred_lgbm'), 2)} M TL",
             f"CLIPER: {fmt(cost('cf_pred_cliper'), 2)} M TL")
-    st.info(L["raw_note"])
+    st.caption(L["band_note"])
 
 # --------------------------------------------------------------------------- tab 2: accuracy
 with tab2:
@@ -227,8 +231,8 @@ with tab2:
 
     tbl = pd.DataFrame({L["horizon"]: [f"D+{x}" for x in m_h.horizon],
                         "CLIPER nMAE %": m_h["CLIPER nMAE %"].round(1), "LightGBM nMAE %": m_h["LightGBM nMAE %"].round(1),
-                        L["skill"]: m_h["LightGBM skill"].round(2), L["cov"]: m_h["Coverage80 raw %"].round(1),
-                        L["width"]: m_h["Width80 raw %"].round(1)})
+                        L["skill"]: m_h["LightGBM skill"].round(2), L["cov"]: cal.set_index("horizon").loc[m_h.horizon, "coverage"].round(1).values,
+                        L["width"]: cal.set_index("horizon").loc[m_h.horizon, "width"].round(1).values})
     st.dataframe(tbl, hide_index=True, width="stretch")
 
     a, b = st.columns(2)
